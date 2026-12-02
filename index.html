@@ -666,6 +666,7 @@ let unsubscribeOwnAthlete = null;
 /* Week currently shown for RAG ratings (Athletes + Profile pages). */
 let currentRatingWeek = "Week 1";
 let ratingWeekInitialised = false;
+let ratingWeekManuallySelected = false;
 
 let currentWorkoutSession = "Session A";
 
@@ -782,8 +783,6 @@ function populateRatingWeekSelect() {
 
 /* Choose a sensible starting week: the latest week that has any rating. */
 function initialiseRatingWeek() {
-    if (ratingWeekInitialised) return;
-
     let latest = 0;
 
     const ids = isStaff()
@@ -800,7 +799,14 @@ function initialiseRatingWeek() {
         });
     });
 
-    if (latest >= 1 && latest <= ratingWeeks.length) currentRatingWeek = "Week " + latest;
+    /*
+     * Follow the newest populated week when fresh Firestore data arrives.
+     * Once a staff member deliberately chooses an older week, keep that choice.
+     */
+    if (latest >= 1 && latest <= ratingWeeks.length &&
+        (!ratingWeekInitialised || !ratingWeekManuallySelected)) {
+        currentRatingWeek = "Week " + latest;
+    }
 
     ratingWeekInitialised = true;
     populateRatingWeekSelect();
@@ -809,6 +815,7 @@ function initialiseRatingWeek() {
 function setRatingWeek(week) {
     if (!ratingWeeks.includes(week)) return;
     currentRatingWeek = week;
+    ratingWeekManuallySelected = true;
     populateRatingWeekSelect();
     renderAthletesTable($("athleteSearch") ? $("athleteSearch").value : "");
     renderProfile();
@@ -1274,6 +1281,7 @@ onAuthStateChanged(auth, async function(user) {
         athleteData = {};
         workoutPositionRestored = false;
         ratingWeekInitialised = false;
+        ratingWeekManuallySelected = false;
         currentRatingWeek = "Week 1";
         populateRatingWeekSelect();
 
