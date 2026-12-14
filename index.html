@@ -1050,22 +1050,75 @@ function renderScoresTable(searchTerm = "") {
 
     const search = String(searchTerm || "").trim().toLowerCase();
 
-    liveScores.rows.forEach(function(row) {
+    // Separate the live rows into Boys and Girls, then alphabetise each
+    // group independently. This also works if the sheet rows are interleaved.
+    const groups = [
+        { label: "BOYS", keys: ["boys", "boy"], rows: [] },
+        { label: "GIRLS", keys: ["girls", "girl"], rows: [] }
+    ];
+    const otherRows = [];
 
-        const rowText = row.map(function(value) { return String(value ?? ""); }).join(" ").toLowerCase();
+    liveScores.rows.forEach(function(row) {
+        const rowText = row.map(function(value) {
+            return String(value ?? "");
+        }).join(" ").toLowerCase();
 
         if (search && !rowText.includes(search)) return;
 
-        const tr = document.createElement("tr");
-
-        liveScores.headers.forEach(function(_, index) {
-            const td = document.createElement("td");
-            td.textContent = row[index] === undefined || row[index] === null ? "" : String(row[index]);
-            tr.appendChild(td);
+        const groupValue = String(row[1] ?? "").trim().toLowerCase();
+        const group = groups.find(function(item) {
+            return item.keys.includes(groupValue);
         });
 
-        body.appendChild(tr);
+        if (group) group.rows.push(row);
+        else otherRows.push(row);
     });
+
+    function sortByAthleteName(a, b) {
+        return String(a[0] ?? "").localeCompare(String(b[0] ?? ""), "en", {
+            sensitivity: "base"
+        });
+    }
+
+    function appendSection(title, rows) {
+        if (!rows.length) return;
+
+        rows.sort(sortByAthleteName);
+
+        const sectionRow = document.createElement("tr");
+        const sectionCell = document.createElement("td");
+        sectionCell.colSpan = liveScores.headers.length;
+        sectionCell.textContent = title;
+        sectionCell.style.background = "#d1d5db";
+        sectionCell.style.fontWeight = "bold";
+        sectionCell.style.position = "static";
+        sectionCell.style.padding = "11px 12px";
+        sectionCell.style.textAlign = "left";
+        sectionRow.appendChild(sectionCell);
+        body.appendChild(sectionRow);
+
+        rows.forEach(function(row) {
+            const tr = document.createElement("tr");
+
+            liveScores.headers.forEach(function(_, index) {
+                const td = document.createElement("td");
+                td.textContent = row[index] === undefined || row[index] === null
+                    ? ""
+                    : String(row[index]);
+                tr.appendChild(td);
+            });
+
+            body.appendChild(tr);
+        });
+    }
+
+    groups.forEach(function(group) {
+        appendSection(group.label, group.rows);
+    });
+
+    if (otherRows.length) {
+        appendSection("OTHER", otherRows);
+    }
 
     if (!body.children.length) {
         body.innerHTML = '<tr><td colspan="' + liveScores.headers.length + '">No matching scores found.</td></tr>';
